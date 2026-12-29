@@ -2,7 +2,7 @@ import { heldPositions, priceOf, saveFailure, savePrice, type Priced } from '../
 import type { Position } from './ledger.js';
 import { toDateString } from './validate.js';
 
-// Price data from Yahoo Finance's chart endpoint; see "Price data" in CLAUDE.md for why this
+// Price data from Yahoo Finance's chart endpoint; see "Price data" in AGENTS.md for why this
 // source, its limits, and the symbol formats. Everything provider-specific is in priceSymbol and
 // getPrice, so swapping providers means rewriting those two.
 
