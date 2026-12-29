@@ -123,7 +123,7 @@ export const messages = {
 
   options: {
     ticker: 'Ticker symbol, e.g. AAPL',
-    // /buy and /sell ticker captions name where prices come from (see Price data in CLAUDE.md), so a
+    // /buy and /sell ticker captions name where prices come from (see Price data in AGENTS.md), so a
     // mistyped ticker is the member's to notice: the bot only checks a ticker's format. Yahoo writes
     // share classes with a dash; the bot takes a dot and converts it.
     stockTicker: 'Ticker as on Yahoo Finance, e.g. AAPL. Write share classes with a dot: BRK.B',
