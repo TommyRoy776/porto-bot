@@ -74,6 +74,13 @@ export const investorsOf = (ticker: string) =>
     )
     .all(ticker) as (Position & { user_id: string })[];
 
+// Every ticker some member holds as shares or coins, once each, for /ticker's autocomplete. Options
+// are left out to match investorsOf, so nothing is suggested that /ticker would answer "Nobody holds".
+export const heldTickers = () =>
+  (db.prepare("SELECT DISTINCT ticker FROM holdings WHERE sec_type <> 'OPTION' ORDER BY ticker").all() as { ticker: string }[]).map(
+    (r) => r.ticker,
+  );
+
 // Up to `limit` of a member's transactions, optionally for one ticker, with their stored history,
 // newest first from `offset`. Replay order is trade_date, then created_at, then id, so newest
 // first is that order reversed.
