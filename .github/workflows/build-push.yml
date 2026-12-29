@@ -1,13 +1,47 @@
-# Builds the image, pushes it to GHCR, and releases when VERSION has a new MAJOR.MINOR.
+# Runs the tests, and builds nothing if they fail.
+# On main: pushes the image to GHCR, and releases when VERSION has a new MAJOR.MINOR.
+# On a pull request: pushes a dev-<sha7> image, only when the newest commit's message starts with "[dev]".
 name: build-push
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      dev: ${{ steps.dev.outputs.build }}
+    steps:
+      # The pull_request event does not carry the commit message, so ask the API for it.
+      # A fork's token cannot push to GHCR, so a fork's pull request never builds an image.
+      - id: dev
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          msg=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$SHA" -q .message)
+          if [[ $msg == "[dev]"* ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+
+      # Keep on the same major as the Dockerfile's node:24-slim; the suite fails on Node 20.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: npm ci
+      - run: npm test
+
   image:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.value }}
@@ -62,6 +96,61 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  # A test image of a pull request's newest commit. Never tagged latest or with a version.
+  dev-image:
+    needs: test
+    if: needs.test.outputs.dev == 'true'
+    runs-on: ubuntu-latest
+    # A newer [dev] commit replaces a build still running for the same pull request.
+    concurrency:
+      group: dev-image-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/porto-bot
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # The commit itself; the default on a pull request is a temporary merge with main.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: tag
+        run: echo "name=$IMAGE:dev-${SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          # Without this the action ignores the checkout above and builds the merge with main.
+          context: .
+          push: true
+          # Provenance is stored as extra untagged versions, which the cleanup below would leave behind.
+          provenance: false
+          tags: ${{ steps.tag.outputs.name }}
+
+      - run: echo "Pushed \`${{ steps.tag.outputs.name }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Keep the 5 newest dev images across all pull requests. Only versions whose every tag
+      # starts with dev- are deleted, so a release, latest or sha- image never is.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PKG: users/${{ github.repository_owner }}/packages/container/porto-bot
+        run: |
+          gh api --paginate "$PKG/versions?per_page=100" \
+            | jq -rs 'add | map(select(.metadata.container.tags | length > 0 and all(startswith("dev-"))))
+                | sort_by(.created_at) | reverse | .[5:] | .[].id' \
+            | while read -r id; do
+                echo "deleting version $id"
+                gh api -X DELETE "$PKG/versions/$id"
+              done
 
   # A version with a hyphen in it (1.1.0-beta) is published as a pre-release.
   release:
