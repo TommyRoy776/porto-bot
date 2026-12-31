@@ -1,6 +1,6 @@
 import { date, money } from '../components/format.js';
 import type { Tx } from '../components/ledger.js';
-import type { Holding, Quote, Totals } from '../components/prices.js';
+import type { Holding, Totals } from '../components/prices.js';
 import { formatQuantity, value, type Holdable } from '../components/units.js';
 import { shortDate, toDateString } from '../components/validate.js';
 
@@ -268,10 +268,10 @@ export const messages = {
     // tier (NasdaqGS, NasdaqGM, NasdaqCM), shown as plain NASDAQ; other exchanges are upper-cased
     // (NYSE, NYSEARCA). A coin's "exchange" is Yahoo's CCC, which means nothing to a reader, so it is
     // left out, as is any exchange not fetched yet.
-    quote: (ticker: string, type: Holdable, q: Quote) => {
-      const exchange = type === 'CRYPTO' || !q.exchange ? '' : q.exchange.startsWith('Nasdaq') ? ':NASDAQ' : `:${q.exchange.toUpperCase()}`;
-      const price = (n: number | null) => (n === null ? NO_PRICE : money(n));
-      return `$${ticker}${exchange} | ${price(q.price)}\nLast close: ${price(q.prevClose)}`;
+    quote: (h: Holding, exchange: string | null) => {
+      const market = h.sec_type === 'CRYPTO' || !exchange ? '' : exchange.startsWith('Nasdaq') ? ':NASDAQ' : `:${exchange.toUpperCase()}`;
+      const price = (n?: number | null) => (n == null ? NO_PRICE : money(n));
+      return `$${h.ticker}${market} | ${price(h.price)}\nLast close: ${price(h.prevClose)}`;
     },
     // A header row, then one row per member, columns split by " | ". Not a code-block table: a
     // mention inside a code block shows as raw <@id>. Discord's font is not monospaced, so the

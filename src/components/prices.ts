@@ -22,10 +22,6 @@ export function priceSymbol(p: Priced) {
 // views can say so instead of showing nothing.
 export type Holding = Position & { price?: number | null; prevClose?: number | null; priceFailed?: boolean };
 
-// What /ticker shows about a ticker itself: its latest price, last close and exchange, each null
-// when not known.
-export type Quote = { price: number | null; prevClose: number | null; exchange: string | null };
-
 // Totals of some holdings: cost basis, value at current prices with holdings that have no price
 // counted at cost (null when none has a price), and how many have no price.
 export type Totals = { cost: number; current: number | null; unpriced: number };

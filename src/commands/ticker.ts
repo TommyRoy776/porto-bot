@@ -19,12 +19,8 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const ticker = parseLookupTicker(interaction.options.getString('ticker', true));
   if (!ticker) throw new UserError(messages.invalidLookupTicker);
   const investors = withPrices(investorsOf(ticker));
-  // Every holder's row carries the same symbol's price, so the first one's is the ticker's.
-  const [first] = investors;
-  const quote = first
-    ? { price: first.price ?? null, prevClose: first.prevClose ?? null, exchange: exchangeOf(priceSymbol(first)) }
-    : { price: null, prevClose: null, exchange: null };
-  await interaction.reply(investorsView(ticker, investors, quote));
+  const exchange = investors.length ? exchangeOf(priceSymbol(investors[0])) : null;
+  await interaction.reply(investorsView(ticker, investors, exchange));
 }
 
 // Each member's newest autocomplete interaction still waiting out the debounce: user ID to interaction ID.

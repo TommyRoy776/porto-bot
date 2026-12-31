@@ -190,10 +190,10 @@ test('investors lists each member holding a ticker with cost and value, then the
   const view = investorsView(
     'AMD',
     [
-      { ...amd, user_id: '1', shares: 240_000, avgCost: 600, price: 610.44 },
+      { ...amd, user_id: '1', shares: 240_000, avgCost: 600, price: 610.44, prevClose: 601.68 },
       { ...amd, user_id: '2', shares: 1_500, avgCost: 100, price: null, priceFailed: true },
     ],
-    { price: 610.44, prevClose: 601.68, exchange: 'NasdaqGS' },
+    'NasdaqGS',
   );
   assert.deepEqual(view.allowedMentions, { parse: [] });
   assert.deepEqual(texts(view), [
@@ -209,7 +209,7 @@ test('investors lists each member holding a ticker with cost and value, then the
 });
 
 test('investors of a coin head the quantity COINS and price it per coin', () => {
-  const view = investorsView('BTC-USD', [{ ...btc, user_id: '1', price: null }], { price: null, prevClose: null, exchange: 'CCC' });
+  const view = investorsView('BTC-USD', [{ ...btc, user_id: '1', price: null }], 'CCC');
   assert.equal(texts(view)[1], ['$BTC-USD | -', 'Last close: -'].join('\n'), 'a coin has no exchange to name');
   assert.deepEqual(texts(view)[2].split('\n').slice(0, 2), [
     '**USER | COINS | AVG COST | TOTAL | CURRENT VALUE**',
@@ -218,13 +218,13 @@ test('investors of a coin head the quantity COINS and price it per coin', () => 
 });
 
 test('investors names a listing by its market, and leaves out an exchange Yahoo has not named', () => {
-  const amd = { ...NOT_OPTION, sec_type: 'STOCK' as const, ticker: 'AMD', user_id: '1', shares: 1_000, avgCost: 1 };
-  const header = (exchange: string | null) => texts(investorsView('AMD', [amd], { price: 1, prevClose: null, exchange }))[1].split('\n')[0];
+  const amd = { ...NOT_OPTION, sec_type: 'STOCK' as const, ticker: 'AMD', user_id: '1', shares: 1_000, avgCost: 1, price: 1 };
+  const header = (exchange: string | null) => texts(investorsView('AMD', [amd], exchange))[1].split('\n')[0];
   assert.equal(header('NasdaqGM'), '$AMD:NASDAQ | $1.00');
   assert.equal(header('NYSE'), '$AMD:NYSE | $1.00');
   assert.equal(header(null), '$AMD | $1.00');
 });
 
 test('investors says so when nobody holds the ticker', () => {
-  assert.deepEqual(texts(investorsView('AMD', [], { price: null, prevClose: null, exchange: null })), ['## AMD investors', 'Nobody holds **AMD**.']);
+  assert.deepEqual(texts(investorsView('AMD', [], null)), ['## AMD investors', 'Nobody holds **AMD**.']);
 });
